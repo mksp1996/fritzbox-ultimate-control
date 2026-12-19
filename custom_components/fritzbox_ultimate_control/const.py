@@ -10,7 +10,7 @@ SCAN_INTERVAL = timedelta(seconds=60)
 
 # Optional TR-064 calls vary by FRITZ!OS and enabled router features.
 TR064_READS = {
-    "device_info": ("DeviceInfo:1", "GetInfo"),
-    "wan_common": ("WANCommonInterfaceConfig:1", "GetCommonLinkProperties"),
-    "wan_stats": ("WANCommonInterfaceConfig:1", "GetTotalBytesSent"),
+    "device_info": ("DeviceInfo1", "GetInfo"),
+    "wan_common": ("WANCommonIFC1", "GetCommonLinkProperties"),
+    "wan_stats": ("WANCommonIFC1", "GetTotalBytesSent"),
 }
