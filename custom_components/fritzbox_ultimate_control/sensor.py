@@ -10,17 +10,13 @@ async def async_setup_entry(hass, entry, async_add_entities):
         [
             FritzDataSensor(coordinator, entry, "model", "device_info", "NewModelName"),
             FritzDataSensor(coordinator, entry, "firmware", "device_info", "NewSoftwareVersion"),
-            FritzDataSensor(
-                coordinator, entry, "hardware_version", "device_info", "NewHardwareVersion"
-            ),
+            FritzDataSensor(coordinator, entry, "hardware_version", "device_info", "NewHardwareVersion"),
             FritzDataSensor(coordinator, entry, "uptime", "device_info", "NewUpTime"),
-            FritzDataSensor(
-                coordinator, entry, "wan_link", "wan_common", "NewPhysicalLinkStatus"
-            ),
-            FritzDataSensor(
-                coordinator, entry, "wan_type", "wan_common", "NewWANAccessType"
-            ),
+            FritzDataSensor(coordinator, entry, "wan_link", "wan_common", "NewPhysicalLinkStatus"),
+            FritzDataSensor(coordinator, entry, "wan_type", "wan_common", "NewWANAccessType"),
             FritzDataSensor(coordinator, entry, "supported_actions", None, None),
+            FritzDataSensor(coordinator, entry, "known_host_count", None, "host_count"),
+            FritzDataSensor(coordinator, entry, "host_service_status", None, "host_service_status"),
         ]
     )
 
@@ -44,13 +40,26 @@ class FritzDataSensor(CoordinatorEntity, SensorEntity):
     @property
     def native_value(self):
         data = self.coordinator.data or {}
-        if self._section is None:
+        if self._section is None and self._field is None:
             return len(data.get("available_actions", []))
+        if self._section is None:
+            return data.get(self._field)
         return data.get(self._section, {}).get(self._field)
 
     @property
     def extra_state_attributes(self):
         data = self.coordinator.data or {}
+        if self._key == "known_host_count":
+            return {
+                "successfully_read": len(data.get("hosts", [])),
+                "entry_errors": data.get("host_entry_errors", []),
+            }
+        if self._key == "host_service_status":
+            return {
+                "error": data.get("host_service_error"),
+                "host_count": data.get("host_count", 0),
+                "available_actions": data.get("available_actions", []),
+            }
         if self._section is None:
             return {"available_actions": data.get("available_actions", [])}
         return data.get(self._section, {})
