@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 DOMAIN = "fritzbox_ultimate_control"
-PLATFORMS = ["sensor"]
+PLATFORMS = ["sensor", "device_tracker"]
 CONF_HOST = "host"
 CONF_USERNAME = "username"
 CONF_PASSWORD = "password"
