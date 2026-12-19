@@ -9,13 +9,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
-    CONF_HOST,
-    CONF_PASSWORD,
-    CONF_USERNAME,
-    DOMAIN,
-    PLATFORMS,
-    SCAN_INTERVAL,
-    TR064_READS,
+    CONF_HOST, CONF_PASSWORD, CONF_USERNAME, DOMAIN, PLATFORMS,
+    SCAN_INTERVAL, TR064_READS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,6 +33,10 @@ def _read_router_data(connection: FritzConnection) -> dict:
         "wan_common": {},
         "wan_stats": {},
         "hosts": [],
+        "host_count": 0,
+        "host_service_status": "Nicht getestet",
+        "host_service_error": None,
+        "host_entry_errors": [],
     }
 
     for key, (service, action) in TR064_READS.items():
@@ -48,27 +47,32 @@ def _read_router_data(connection: FritzConnection) -> dict:
         except Exception as err:  # noqa: BLE001 - optional services vary
             _LOGGER.debug("TR-064 call %s.%s unavailable: %s", service, action, err)
 
-    # Hosts:1 is the standard TR-064 service for the router's known clients.
     try:
         count_result = connection.call_action("Hosts1", "GetHostNumberOfEntries")
         count = int(count_result.get("NewHostNumberOfEntries", 0))
+        result["host_count"] = count
+        result["host_service_status"] = "Verfügbar"
         result["available_actions"].append("Hosts1.GetHostNumberOfEntries")
         for index in range(count):
             try:
                 host = connection.call_action(
-                    "Hosts1",
-                    "GetGenericHostEntry",
+                    "Hosts1", "GetGenericHostEntry",
                     arguments={"NewIndex": index},
                 )
-                # Keep the raw TR-064 fields; device_tracker extracts common fields.
+                if not isinstance(host, dict):
+                    host = {"raw_result": str(host)}
                 host["_index"] = index
                 result["hosts"].append(host)
                 if "Hosts1.GetGenericHostEntry" not in result["available_actions"]:
                     result["available_actions"].append("Hosts1.GetGenericHostEntry")
             except Exception as err:  # noqa: BLE001
-                _LOGGER.debug("Could not read host entry %s: %s", index, err)
-    except Exception as err:  # noqa: BLE001 - not every FRITZ!OS exposes Hosts:1
-        _LOGGER.debug("TR-064 Hosts service unavailable: %s", err)
+                message = f"Eintrag {index}: {err}"
+                result["host_entry_errors"].append(message)
+                _LOGGER.warning("FRITZ!Box host entry read failed: %s", message)
+    except Exception as err:  # noqa: BLE001
+        result["host_service_status"] = "Fehler"
+        result["host_service_error"] = str(err)
+        _LOGGER.warning("FRITZ!Box Hosts1 service unavailable: %s", err)
 
     if not result["device_info"] and not result["wan_common"] and not result["hosts"]:
         raise UpdateFailed(
@@ -78,24 +82,19 @@ def _read_router_data(connection: FritzConnection) -> dict:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    # FritzConnection performs synchronous HTTP requests during construction.
     connection = await hass.async_add_executor_job(_new_connection, entry)
 
     async def async_update_data():
         return await hass.async_add_executor_job(_read_router_data, connection)
 
     coordinator = DataUpdateCoordinator(
-        hass,
-        _LOGGER,
-        name="FRITZ!Box Ultimate Control",
-        update_method=async_update_data,
-        update_interval=SCAN_INTERVAL,
+        hass, _LOGGER, name="FRITZ!Box Ultimate Control",
+        update_method=async_update_data, update_interval=SCAN_INTERVAL,
     )
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
-        "coordinator": coordinator,
-        "connection": connection,
+        "coordinator": coordinator, "connection": connection,
     }
 
     async def handle_call_action(call: ServiceCall) -> None:
