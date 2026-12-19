@@ -15,7 +15,6 @@ async def _validate(hass: HomeAssistant, data: dict) -> None:
             address=data[CONF_HOST],
             user=data[CONF_USERNAME],
             password=data[CONF_PASSWORD],
-            ssl=False,
             port=49000,
         )
         return connection.call_action("DeviceInfo:1", "GetInfo")
