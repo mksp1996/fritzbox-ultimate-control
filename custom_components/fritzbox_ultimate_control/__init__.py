@@ -26,7 +26,6 @@ def _new_connection(entry: ConfigEntry) -> FritzConnection:
         address=entry.data[CONF_HOST],
         user=entry.data[CONF_USERNAME],
         password=entry.data[CONF_PASSWORD],
-        ssl=False,
         port=49000,
     )
 
@@ -77,7 +76,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         arguments = call.data.get("arguments", {})
         try:
             await hass.async_add_executor_job(
-                connection.call_action, service, action, arguments
+                connection.call_action, service, action, arguments=arguments
             )
             await coordinator.async_request_refresh()
         except Exception as err:  # noqa: BLE001
