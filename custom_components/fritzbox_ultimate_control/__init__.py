@@ -30,33 +30,59 @@ def _new_connection(entry: ConfigEntry) -> FritzConnection:
     )
 
 
+def _read_router_data(connection: FritzConnection) -> dict:
+    """Read router information and known network hosts (blocking I/O)."""
+    result = {
+        "available_actions": [],
+        "device_info": {},
+        "wan_common": {},
+        "wan_stats": {},
+        "hosts": [],
+    }
+
+    for key, (service, action) in TR064_READS.items():
+        try:
+            value = connection.call_action(service, action)
+            result[key] = value if isinstance(value, dict) else {"value": value}
+            result["available_actions"].append(f"{service}.{action}")
+        except Exception as err:  # noqa: BLE001 - optional services vary
+            _LOGGER.debug("TR-064 call %s.%s unavailable: %s", service, action, err)
+
+    # Hosts:1 is the standard TR-064 service for the router's known clients.
+    try:
+        count_result = connection.call_action("Hosts1", "GetHostNumberOfEntries")
+        count = int(count_result.get("NewHostNumberOfEntries", 0))
+        result["available_actions"].append("Hosts1.GetHostNumberOfEntries")
+        for index in range(count):
+            try:
+                host = connection.call_action(
+                    "Hosts1",
+                    "GetGenericHostEntry",
+                    arguments={"NewIndex": index},
+                )
+                # Keep the raw TR-064 fields; device_tracker extracts common fields.
+                host["_index"] = index
+                result["hosts"].append(host)
+                if "Hosts1.GetGenericHostEntry" not in result["available_actions"]:
+                    result["available_actions"].append("Hosts1.GetGenericHostEntry")
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Could not read host entry %s: %s", index, err)
+    except Exception as err:  # noqa: BLE001 - not every FRITZ!OS exposes Hosts:1
+        _LOGGER.debug("TR-064 Hosts service unavailable: %s", err)
+
+    if not result["device_info"] and not result["wan_common"] and not result["hosts"]:
+        raise UpdateFailed(
+            "Keine unterstützten TR-064-Daten abrufbar. Zugang und TR-064 prüfen."
+        )
+    return result
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    # FritzConnection performs synchronous HTTP requests while discovering the
-    # router API. Construct it in the executor, never on Home Assistant's loop.
+    # FritzConnection performs synchronous HTTP requests during construction.
     connection = await hass.async_add_executor_job(_new_connection, entry)
 
     async def async_update_data():
-        result = {
-            "available_actions": [],
-            "device_info": {},
-            "wan_common": {},
-            "wan_stats": {},
-        }
-        for key, (service, action) in TR064_READS.items():
-            try:
-                value = await hass.async_add_executor_job(
-                    connection.call_action, service, action
-                )
-                result[key] = value if isinstance(value, dict) else {"value": value}
-                result["available_actions"].append(f"{service}.{action}")
-            except Exception as err:  # noqa: BLE001 - optional service availability differs
-                _LOGGER.debug("TR-064 call %s.%s unavailable: %s", service, action, err)
-
-        if not result["device_info"] and not result["wan_common"]:
-            raise UpdateFailed(
-                "Keine unterstützten TR-064-Daten abrufbar. Zugang und TR-064 prüfen."
-            )
-        return result
+        return await hass.async_add_executor_job(_read_router_data, connection)
 
     coordinator = DataUpdateCoordinator(
         hass,
