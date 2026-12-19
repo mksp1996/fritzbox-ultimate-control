@@ -7,6 +7,30 @@ from .const import DOMAIN
 
 async def async_setup_entry(hass, entry, async_add_entities):
     coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    entities = [
+        WlanRssiSensor(coordinator, entry, device, band)
+        for device in (coordinator.data or {}).get("wlan_devices", [])
+        for band in (device.get("bands") or {})
+        if isinstance((device.get("bands") or {}).get(band), dict)
+        and (device.get("bands") or {}).get(band, {}).get("rssi") is not None
+    ]
+    known = {entity.unique_id for entity in entities}
+
+    def add_wlan_rssi_entities():
+        new_entities = []
+        for device in (coordinator.data or {}).get("wlan_devices", []):
+            for band, details in (device.get("bands") or {}).items():
+                if not isinstance(details, dict) or details.get("rssi") is None:
+                    continue
+                candidate = WlanRssiSensor(coordinator, entry, device, band)
+                if candidate.unique_id not in known:
+                    known.add(candidate.unique_id)
+                    new_entities.append(candidate)
+        if new_entities:
+            async_add_entities(new_entities)
+
+    add_wlan_rssi_entities()
+    entry.async_on_unload(coordinator.async_add_listener(add_wlan_rssi_entities))
     async_add_entities(
         [
             FritzDataSensor(coordinator, entry, "model", "device_info", "NewModelName"),
@@ -91,3 +115,37 @@ class FritzDataSensor(CoordinatorEntity, SensorEntity):
         if self._section is None:
             return {"available_actions": data.get("available_actions", [])}
         return data.get(self._section, {})
+
+
+
+class WlanRssiSensor(CoordinatorEntity, SensorEntity):
+    """Signal strength sensor for one known WLAN client and radio band."""
+
+    _attr_has_entity_name = True
+    _attr_native_unit_of_measurement = "dBm"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator, entry, device: dict, band: str):
+        super().__init__(coordinator)
+        self._mac = str(device.get("mac", "")).lower()
+        self._band = band
+        self._device_name = device.get("name") or self._mac or "WLAN-Gerät"
+        normalized = "".join(char for char in self._mac if char.isalnum())
+        self._attr_unique_id = f"{entry.entry_id}_{normalized}_{band}_rssi"
+        self._attr_name = f"{self._device_name} {band} Signal"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, entry.entry_id, normalized)},
+            "name": self._device_name,
+            "manufacturer": "AVM",
+        }
+
+    @property
+    def native_value(self):
+        for device in (self.coordinator.data or {}).get("wlan_devices", []):
+            if str(device.get("mac", "")).lower() == self._mac:
+                details = (device.get("bands") or {}).get(self._band, {})
+                try:
+                    return float(details.get("rssi"))
+                except (TypeError, ValueError, AttributeError):
+                    return None
+        return None
