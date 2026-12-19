@@ -1,5 +1,5 @@
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
-from homeassistant.const import EntityCategory
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.const import EntityCategory, UnitOfDataRate, UnitOfInformation
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -19,6 +19,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
             FritzDataSensor(coordinator, entry, "known_host_count", None, "host_count"),
             FritzDataSensor(coordinator, entry, "host_service_status", None, "host_service_status"),
             FritzDataSensor(coordinator, entry, "known_wlan_device_count", None, "wlan_device_count"),
+            FritzDataSensor(coordinator, entry, "wan_upload_rate", "wan_traffic", "upload_rate"),
+            FritzDataSensor(coordinator, entry, "wan_download_rate", "wan_traffic", "download_rate"),
+            FritzDataSensor(coordinator, entry, "wan_bytes_sent", "wan_traffic", "bytes_sent"),
+            FritzDataSensor(coordinator, entry, "wan_bytes_received", "wan_traffic", "bytes_received"),
             FritzDataSensor(coordinator, entry, "wlan_service_status", None, "wlan_service_status"),
         ]
     )
@@ -34,6 +38,14 @@ class FritzDataSensor(CoordinatorEntity, SensorEntity):
         self._field = field
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_name = key.replace("_", " ").title()
+        if key in {"wan_upload_rate", "wan_download_rate"}:
+            self._attr_native_unit_of_measurement = UnitOfDataRate.BYTES_PER_SECOND
+            self._attr_device_class = SensorDeviceClass.DATA_RATE
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        if key in {"wan_bytes_sent", "wan_bytes_received"}:
+            self._attr_native_unit_of_measurement = UnitOfInformation.BYTES
+            self._attr_device_class = SensorDeviceClass.DATA_SIZE
+            self._attr_state_class = SensorStateClass.TOTAL_INCREASING
         if key in {"known_host_count", "known_wlan_device_count"}:
             self._attr_state_class = SensorStateClass.MEASUREMENT
             self._attr_native_unit_of_measurement = "Geräte"
@@ -59,6 +71,8 @@ class FritzDataSensor(CoordinatorEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         data = self.coordinator.data or {}
+        if self._key in {"wan_upload_rate", "wan_download_rate"}:
+            return {"note": "Werte werden nach zwei erfolgreichen Messungen berechnet."}
         if self._key == "known_wlan_device_count":
             return {"devices": data.get("wlan_devices", [])}
         if self._key == "wlan_service_status":
