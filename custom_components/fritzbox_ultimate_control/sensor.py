@@ -31,6 +31,23 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
     add_wlan_rssi_entities()
     entry.async_on_unload(coordinator.async_add_listener(add_wlan_rssi_entities))
+
+    def add_device_info_sensors():
+        new_entities = []
+        for device in (coordinator.data or {}).get("wlan_devices", []):
+            mac = str(device.get("mac", "")).lower()
+            if not mac:
+                continue
+            candidate = WlanDeviceInfoSensor(coordinator, entry, device)
+            if candidate.unique_id not in known:
+                known.add(candidate.unique_id)
+                new_entities.append(candidate)
+        if new_entities:
+            async_add_entities(new_entities)
+
+    add_device_info_sensors()
+    entry.async_on_unload(coordinator.async_add_listener(add_device_info_sensors))
+
     async_add_entities(
         [
             FritzDataSensor(coordinator, entry, "model", "device_info", "NewModelName"),
@@ -148,4 +165,28 @@ class WlanRssiSensor(CoordinatorEntity, SensorEntity):
                     return float(details.get("rssi"))
                 except (TypeError, ValueError, AttributeError):
                     return None
+        return None
+
+class WlanDeviceInfoSensor(CoordinatorEntity, SensorEntity):
+    """Expose the current IP address as an entity linked to a WLAN device."""
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator, entry, device):
+        super().__init__(coordinator)
+        self._mac = str(device.get("mac", "")).lower()
+        self._attr_unique_id = f"{entry.entry_id}_{''.join(ch for ch in self._mac if ch.isalnum())}_ip"
+        self._attr_name = "IP-Adresse"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, entry.entry_id, "".join(ch for ch in self._mac if ch.isalnum()))},
+            "name": device.get("name") or self._mac,
+            "manufacturer": "AVM",
+        }
+
+    @property
+    def native_value(self):
+        for device in (self.coordinator.data or {}).get("wlan_devices", []):
+            if str(device.get("mac", "")).lower() == self._mac:
+                return device.get("ip") or None
         return None
