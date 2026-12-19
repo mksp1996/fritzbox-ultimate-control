@@ -45,6 +45,8 @@ class FritzDataSensor(CoordinatorEntity, SensorEntity):
         if self._section is None and self._field is None:
             return len(data.get("available_actions", []))
         if self._section is None:
+            if self._field == "wlan_device_count":
+                return len(data.get("wlan_devices", []))
             return data.get(self._field)
         return data.get(self._section, {}).get(self._field)
 
