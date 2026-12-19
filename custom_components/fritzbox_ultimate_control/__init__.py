@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import time
 import xml.etree.ElementTree as ET
 from datetime import timedelta
 
@@ -103,6 +104,13 @@ def _read_router_data(connection: FritzConnection) -> dict:
             result["available_actions"].append(f"{service}.{action}")
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("TR-064 call %s.%s unavailable: %s", service, action, err)
+
+    try:
+        received = connection.call_action("WANCommonIFC1", "GetTotalBytesReceived")
+        result["wan_received"] = received if isinstance(received, dict) else {"value": received}
+        result["available_actions"].append("WANCommonIFC1.GetTotalBytesReceived")
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.debug("TR-064 receive counter unavailable: %s", err)
     try:
         count_result = connection.call_action("Hosts1", "GetHostNumberOfEntries")
         count = int(count_result.get("NewHostNumberOfEntries", 0))
@@ -134,8 +142,32 @@ def _read_router_data(connection: FritzConnection) -> dict:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     connection = await hass.async_add_executor_job(_new_connection, entry)
 
+    previous_counters = {"sent": None, "received": None, "time": None}
+
     async def async_update_data():
         data = await hass.async_add_executor_job(_read_router_data, connection)
+        now = time.monotonic()
+        sent_raw = data.get("wan_stats", {}).get("NewTotalBytesSent")
+        received_raw = data.get("wan_received", {}).get("NewTotalBytesReceived")
+        try:
+            sent = int(sent_raw) if sent_raw is not None else None
+        except (TypeError, ValueError):
+            sent = None
+        try:
+            received = int(received_raw) if received_raw is not None else None
+        except (TypeError, ValueError):
+            received = None
+        elapsed = now - previous_counters["time"] if previous_counters["time"] else None
+        data["wan_traffic"] = {
+            "bytes_sent": sent,
+            "bytes_received": received,
+            "upload_rate": max(0, sent - previous_counters["sent"]) / elapsed
+                if sent is not None and previous_counters["sent"] is not None and elapsed and sent >= previous_counters["sent"] else None,
+            "download_rate": max(0, received - previous_counters["received"]) / elapsed
+                if received is not None and previous_counters["received"] is not None and elapsed and received >= previous_counters["received"] else None,
+        }
+        if sent is not None or received is not None:
+            previous_counters.update({"sent": sent, "received": received, "time": now})
         try:
             data["wlan_devices"] = await _read_wlan_devices(hass, entry)
             data["wlan_service_status"] = "Verfügbar"
