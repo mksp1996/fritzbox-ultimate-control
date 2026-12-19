@@ -1,0 +1,21 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "FRITZ!Box Ultimate Control",
+        "description": "TR-064-Verbindung zur FRITZ!Box einrichten.",
+        "data": {
+          "host": "FRITZ!Box-Adresse",
+          "username": "FRITZ!Box-Benutzer",
+          "password": "Passwort"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen. Host, Zugangsdaten und TR-064 prüfen."
+    },
+    "abort": {
+      "already_configured": "Diese FRITZ!Box ist bereits eingerichtet."
+    }
+  }
+}
