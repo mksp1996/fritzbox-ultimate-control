@@ -5,6 +5,6 @@
   "config_flow": true,
   "documentation": "https://github.com/mksp1996/fritzbox-ultimate-control",
   "iot_class": "local_polling",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "requirements": ["fritzconnection>=1.14.2"]
 }
