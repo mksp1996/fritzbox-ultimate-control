@@ -1,4 +1,5 @@
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -33,6 +34,11 @@ class FritzDataSensor(CoordinatorEntity, SensorEntity):
         self._field = field
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_name = key.replace("_", " ").title()
+        if key in {"known_host_count", "known_wlan_device_count"}:
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+            self._attr_native_unit_of_measurement = "Geräte"
+        if key in {"supported_actions", "host_service_status", "wlan_service_status"}:
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_device_info = {
             "identifiers": {(DOMAIN, entry.entry_id)},
             "name": f"FRITZ!Box {entry.data['host']}",
