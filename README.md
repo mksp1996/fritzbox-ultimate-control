@@ -2,12 +2,13 @@
 
 Custom Home Assistant integration for AVM FRITZ!Box routers using TR-064 and the read-only FRITZ!OS web interface.
 
-## Version 0.4.1
+## Version 0.5.0
 
 - Router/WAN information and TR-064 host sensors.
 - Reads the FRITZ!OS WLAN inventory and creates device trackers for known WLAN clients and repeaters.
-- Numeric device-count sensors expose measurement statistics for Home Assistant history and graphs.
-- Status and supported-action entities are diagnostic information rather than misleading numeric measurements.
+- Creates per-client, per-band RSSI sensors when the router provides signal values.
+- Adds WAN upload/download rates calculated from the router's cumulative byte counters, plus total sent/received byte sensors.
+- Device-count, WLAN signal and traffic sensors are numeric measurement entities suitable for Home Assistant history and graphs.
 - Configurable polling interval: 30 seconds, 1, 2, 5 or 10 minutes.
 - Generic advanced `fritzbox_ultimate_control.call_action` service.
 
@@ -23,8 +24,8 @@ Open Settings → Devices & services → FRITZ!Box Ultimate Control → Configur
 
 ## Graphs
 
-Home Assistant records numeric measurement entities such as the known host and WLAN device counts. Their history can be viewed in the entity detail or added to a History Graph card. Text/status entities are not meaningful as numeric charts.
+Add the WAN Upload Rate, WAN Download Rate and WLAN signal entities to a History Graph card or view their history in the entity detail. Traffic rates require two successful counter readings; allow at least two polling cycles after startup. Total byte counters are cumulative.
 
 ## Notes
 
-Available fields depend on FRITZ!Box model, FRITZ!OS and enabled services. WLAN inventory access may be unavailable on some firmware versions or user permission configurations. This release has not yet been live-tested against the target FRITZ!Box firmware.
+WAN traffic counters and WLAN signal fields depend on FRITZ!Box model, FRITZ!OS and enabled services. A router may not provide RSSI for every known WLAN device or band. This release has not yet been live-tested against the target firmware.
