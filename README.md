@@ -1,6 +1,6 @@
 # FRITZ!Box Ultimate Control
 
-Initial development build (0.1.1) for FRITZ!Box 5590 Fiber and Home Assistant on Raspberry Pi 5.
+Initial development build (0.1.2) for FRITZ!Box 5590 Fiber and Home Assistant on Raspberry Pi 5.
 
 ## Current scope
 
