@@ -40,13 +40,31 @@ class FritzUltimateConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     data=user_input,
                 )
 
-        schema = vol.Schema(
-            {
-                vol.Required(CONF_HOST, default=DEFAULT_HOST): str,
-                vol.Required(CONF_USERNAME): str,
-                vol.Required(CONF_PASSWORD): str,
-            }
-        )
-        return self.async_show_form(
-            step_id="user", data_schema=schema, errors=errors
-        )
+        schema = vol.Schema({
+            vol.Required(CONF_HOST, default=DEFAULT_HOST): str,
+            vol.Required(CONF_USERNAME): str,
+            vol.Required(CONF_PASSWORD): str,
+        })
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    @staticmethod
+    def async_get_options_flow(config_entry):
+        return FritzUltimateOptionsFlow()
+
+
+class FritzUltimateOptionsFlow(config_entries.OptionsFlow):
+    async def async_step_init(self, user_input=None):
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+
+        current = self.config_entry.options.get("scan_interval", 60)
+        schema = vol.Schema({
+            vol.Required("scan_interval", default=current): vol.In({
+                30: "30 Sekunden",
+                60: "1 Minute",
+                120: "2 Minuten",
+                300: "5 Minuten",
+                600: "10 Minuten",
+            })
+        })
+        return self.async_show_form(step_id="init", data_schema=schema)
