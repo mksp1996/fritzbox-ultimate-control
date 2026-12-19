@@ -17,7 +17,7 @@ async def _validate(hass: HomeAssistant, data: dict) -> None:
             password=data[CONF_PASSWORD],
             port=49000,
         )
-        return connection.call_action("DeviceInfo:1", "GetInfo")
+        return connection.call_action("DeviceInfo1", "GetInfo")
 
     await hass.async_add_executor_job(test)
 
