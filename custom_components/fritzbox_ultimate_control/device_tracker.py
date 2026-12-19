@@ -8,8 +8,11 @@ from .const import DOMAIN
 
 
 def _mac(host: dict) -> str | None:
-    value = host.get("NewMACAddress")
-    return str(value).strip().lower() if value else None
+    for field in ("NewMACAddress", "NewPhysAddress", "MACAddress", "mac_address", "mac"):
+        value = host.get(field)
+        if value and str(value).strip().lower() not in ("unknown", "none", "00:00:00:00:00:00"):
+            return str(value).strip().lower()
+    return None
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -28,10 +31,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         if new_entities:
             async_add_entities(new_entities)
 
-    # Add devices from the first coordinator refresh.
     add_new_hosts()
-
-    # Also add devices discovered during later polling cycles.
     entry.async_on_unload(coordinator.async_add_listener(add_new_hosts))
 
 
@@ -41,11 +41,18 @@ class FritzHostTracker(CoordinatorEntity, TrackerEntity):
 
     def __init__(self, coordinator, entry, host: dict):
         super().__init__(coordinator)
-        self._entry = entry
         self._host = host
         self._mac = _mac(host)
-        self._attr_unique_id = f"{entry.entry_id}_{self._mac.replace(':', '').replace('-', '')}"
-        self._attr_name = host.get("NewHostName") or f"Netzwerkgerät {self._mac}"
+        normalized = "".join(char for char in self._mac if char.isalnum())
+        self._attr_unique_id = f"{entry.entry_id}_{normalized}"
+        self._attr_name = (
+            host.get("NewHostName") or host.get("NewHostName") or f"Netzwerkgerät {self._mac}"
+        )
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, entry.entry_id, normalized)},
+            "name": self._attr_name,
+            "manufacturer": "AVM",
+        }
 
     @property
     def mac_address(self):
@@ -53,13 +60,13 @@ class FritzHostTracker(CoordinatorEntity, TrackerEntity):
 
     @property
     def ip_address(self):
-        return self._host.get("NewIPAddress")
+        return self._host.get("NewIPAddress") or self._host.get("IPAddress")
 
     @property
     def is_connected(self):
-        value = self._host.get("NewActive")
+        value = self._host.get("NewActive", self._host.get("Active", False))
         if isinstance(value, str):
-            return value.strip().lower() in ("1", "true", "yes")
+            return value.strip().lower() in ("1", "true", "yes", "connected")
         return bool(value)
 
     @property
@@ -69,6 +76,7 @@ class FritzHostTracker(CoordinatorEntity, TrackerEntity):
             "address_source": self._host.get("NewAddressSource"),
             "lease_time_remaining": self._host.get("NewLeaseTimeRemaining"),
             "host_index": self._host.get("_index"),
+            "router_fields": sorted(self._host.keys()),
         }
 
     @callback
