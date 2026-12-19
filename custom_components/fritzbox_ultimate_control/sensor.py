@@ -49,7 +49,7 @@ class FritzDataSensor(CoordinatorEntity, SensorEntity):
     def native_value(self):
         data = self.coordinator.data or {}
         if self._section is None and self._field is None:
-            return len(data.get("available_actions", []))
+            return f"{len(data.get('available_actions', []))} Aktionen"
         if self._section is None:
             if self._field == "wlan_device_count":
                 return len(data.get("wlan_devices", []))
