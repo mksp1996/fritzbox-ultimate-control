@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from homeassistant.components.device_tracker import SourceType, TrackerEntity
+from homeassistant.components.device_tracker import ScannerEntity
 from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -49,8 +49,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     entry.async_on_unload(coordinator.async_add_listener(add_new_hosts))
 
 
-class FritzHostTracker(CoordinatorEntity, TrackerEntity):
-    _attr_source_type = SourceType.ROUTER
+class FritzHostTracker(CoordinatorEntity, ScannerEntity):
     _attr_has_entity_name = True
 
     def __init__(self, coordinator, entry, device: dict):
@@ -59,6 +58,8 @@ class FritzHostTracker(CoordinatorEntity, TrackerEntity):
         self._mac = _mac(device)
         normalized = "".join(char for char in self._mac if char.isalnum())
         self._attr_unique_id = f"{entry.entry_id}_{normalized}"
+        self._attr_mac_address = self._mac
+        self._attr_hostname = device.get("NewHostName") or device.get("name") or f"Netzwerkgerät {self._mac}"
         self._attr_name = (
             device.get("NewHostName") or device.get("name") or f"Netzwerkgerät {self._mac}"
         )
@@ -85,9 +86,16 @@ class FritzHostTracker(CoordinatorEntity, TrackerEntity):
         device_type = str(self._device.get("type", "")).lower()
         if device_type:
             return device_type in ("active", "repeater")
-        value = self._device.get("NewActive", self._device.get("Active", False))
+        value = self._device.get("NewActive", self._device.get("Active"))
+        if value is None:
+            return None
         if isinstance(value, str):
-            return value.strip().lower() in ("1", "true", "yes", "connected")
+            normalized = value.strip().lower()
+            if normalized in ("1", "true", "yes", "connected", "active"):
+                return True
+            if normalized in ("0", "false", "no", "disconnected", "inactive"):
+                return False
+            return None
         return bool(value)
 
     @property
