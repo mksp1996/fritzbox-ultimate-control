@@ -1,0 +1,26 @@
+call_action:
+  name: TR-064-Aktion ausführen
+  description: Führt eine TR-064-Aktion direkt auf der FRITZ!Box aus. Nur für fortgeschrittene Benutzer.
+  fields:
+    service:
+      name: Dienst
+      description: TR-064-Dienstname, zum Beispiel WLANConfiguration:1
+      required: true
+      example: WLANConfiguration:1
+      selector:
+        text:
+    action:
+      name: Aktion
+      description: TR-064-Aktionsname, zum Beispiel GetInfo
+      required: true
+      example: GetInfo
+      selector:
+        text:
+    arguments:
+      name: Argumente
+      description: Aktionsargumente als YAML-Dictionary.
+      required: false
+      example:
+        NewEnable: true
+      selector:
+        object:
