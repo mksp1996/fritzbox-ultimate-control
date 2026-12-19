@@ -17,6 +17,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
             FritzDataSensor(coordinator, entry, "supported_actions", None, None),
             FritzDataSensor(coordinator, entry, "known_host_count", None, "host_count"),
             FritzDataSensor(coordinator, entry, "host_service_status", None, "host_service_status"),
+            FritzDataSensor(coordinator, entry, "known_wlan_device_count", None, "wlan_device_count"),
+            FritzDataSensor(coordinator, entry, "wlan_service_status", None, "wlan_service_status"),
         ]
     )
 
@@ -49,6 +51,10 @@ class FritzDataSensor(CoordinatorEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         data = self.coordinator.data or {}
+        if self._key == "known_wlan_device_count":
+            return {"devices": data.get("wlan_devices", [])}
+        if self._key == "wlan_service_status":
+            return {"error": data.get("wlan_service_error")}
         if self._key == "known_host_count":
             return {
                 "successfully_read": len(data.get("hosts", [])),
