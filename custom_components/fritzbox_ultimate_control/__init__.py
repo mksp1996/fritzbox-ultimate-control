@@ -31,7 +31,9 @@ def _new_connection(entry: ConfigEntry) -> FritzConnection:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    connection = _new_connection(entry)
+    # FritzConnection performs synchronous HTTP requests while discovering the
+    # router API. Construct it in the executor, never on Home Assistant's loop.
+    connection = await hass.async_add_executor_job(_new_connection, entry)
 
     async def async_update_data():
         result = {
