@@ -12,7 +12,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         for device in (coordinator.data or {}).get("wlan_devices", [])
         for band in (device.get("bands") or {})
         if isinstance((device.get("bands") or {}).get(band), dict)
-        and (device.get("bands") or {}).get(band, {}).get("rssi") is not None
+        
     ]
     known = {entity.unique_id for entity in entities}
 
@@ -20,7 +20,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         new_entities = []
         for device in (coordinator.data or {}).get("wlan_devices", []):
             for band, details in (device.get("bands") or {}).items():
-                if not isinstance(details, dict) or details.get("rssi") is None:
+                if not isinstance(details, dict):
                     continue
                 candidate = WlanRssiSensor(coordinator, entry, device, band)
                 if candidate.unique_id not in known:
@@ -149,7 +149,8 @@ class WlanRssiSensor(CoordinatorEntity, SensorEntity):
         self._device_name = device.get("name") or self._mac or "WLAN-Gerät"
         normalized = "".join(char for char in self._mac if char.isalnum())
         self._attr_unique_id = f"{entry.entry_id}_{normalized}_{band}_rssi"
-        self._attr_name = f"{self._device_name} {band} Signal"
+        band_labels = {"24ghz": "2,4 GHz", "2.4ghz": "2,4 GHz", "5ghz": "5 GHz", "6ghz": "6 GHz"}
+        self._attr_name = f"{self._device_name} {band_labels.get(band.lower(), band)} Signal"
         self._attr_device_info = {
             "identifiers": {(DOMAIN, entry.entry_id, normalized)},
             "name": self._device_name,
