@@ -83,20 +83,24 @@ class FritzHostTracker(CoordinatorEntity, ScannerEntity):
 
     @property
     def is_connected(self):
-        device_type = str(self._device.get("type", "")).lower()
-        if device_type:
-            return device_type in ("active", "repeater")
+        # Prefer the live TR-064 host flag; WLAN inventory "passive" can
+        # describe a remembered client and must not override a live host.
         value = self._device.get("NewActive", self._device.get("Active"))
-        if value is None:
-            return None
-        if isinstance(value, str):
-            normalized = value.strip().lower()
-            if normalized in ("1", "true", "yes", "connected", "active"):
-                return True
-            if normalized in ("0", "false", "no", "disconnected", "inactive"):
-                return False
-            return None
-        return bool(value)
+        if value is not None:
+            if isinstance(value, str):
+                normalized = value.strip().lower()
+                if normalized in ("1", "true", "yes", "connected", "active"):
+                    return True
+                if normalized in ("0", "false", "no", "disconnected", "inactive"):
+                    return False
+                return None
+            return bool(value)
+        device_type = str(self._device.get("type", "")).lower()
+        if device_type == "active" or device_type == "repeater":
+            return True
+        if device_type == "passive":
+            return False
+        return None
 
     @property
     def extra_state_attributes(self):
